@@ -1,0 +1,972 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Casafoyer — Amazon Seller Intelligence</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{
+  --navy:#131A22; --navy2:#232F3E; --orange:#FF9900; --orange-dark:#E88A00;
+  --blue:#0972D3; --green:#0A7A2A; --red:#C0261C; --amber:#B7791F;
+  --bg:#F4F6F8; --card:#FFFFFF; --line:#E4E8EC; --ink:#131A22; --sub:#5C6B7A;
+  --radius:14px;
+}
+*{box-sizing:border-box;}
+body{margin:0;font-family:'Segoe UI',Arial,sans-serif;background:var(--bg);color:var(--ink);}
+.app{display:flex;min-height:100vh;}
+.sidebar{width:230px;background:var(--navy);color:#fff;flex-shrink:0;position:fixed;top:0;bottom:0;left:0;overflow-y:auto;display:flex;flex-direction:column;}
+.brand{padding:22px 20px 14px;border-bottom:1px solid rgba(255,255,255,.1);}
+.brand .name{font-size:19px;font-weight:800;letter-spacing:.3px;}
+.brand .name span{color:var(--orange);}
+.brand .sub{font-size:11px;color:#9fb0bf;margin-top:3px;}
+nav{padding:10px 0;}
+.datapanel{position:sticky;bottom:0;margin-top:auto;padding:16px 18px 20px;border-top:1px solid rgba(255,255,255,.12);background:var(--navy);}
+.datapanel .dp-label{font-size:11px;color:#9fb0bf;text-transform:uppercase;letter-spacing:.4px;font-weight:700;margin-bottom:8px;}
+.dp-btn{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;background:var(--orange);color:#1a1300;border:none;border-radius:9px;padding:9px 10px;font-size:12.5px;font-weight:700;cursor:pointer;transition:.15s;}
+.dp-btn:hover{background:var(--orange-dark);}
+.dp-status{font-size:11px;color:#9fb0bf;margin-top:9px;line-height:1.5;min-height:14px;}
+.dp-status.ok{color:#7CD98A;}
+.dp-status.err{color:#FF9B94;}
+.dp-status.busy{color:#FFD48A;}
+.navitem{display:flex;align-items:center;gap:10px;padding:11px 20px;font-size:13.5px;color:#cfd9e2;cursor:pointer;border-left:3px solid transparent;transition:.15s;}
+.navitem:hover{background:rgba(255,255,255,.06);color:#fff;}
+.navitem.active{background:rgba(255,153,0,.12);color:#fff;border-left:3px solid var(--orange);font-weight:600;}
+.navitem .ic{width:18px;text-align:center;font-size:14px;}
+.main{margin-left:230px;flex:1;padding:26px 32px 60px;max-width:1400px;}
+.pagehead{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:18px;flex-wrap:wrap;gap:10px;}
+.pagehead h1{font-size:23px;margin:0 0 4px;}
+.pagehead .desc{color:var(--sub);font-size:13px;max-width:640px;}
+.datebadge{background:#fff;border:1px solid var(--line);border-radius:20px;padding:6px 14px;font-size:12px;color:var(--sub);font-weight:600;white-space:nowrap;}
+.page{display:none;}
+.page.active{display:block;animation:fade .25s ease;}
+@keyframes fade{from{opacity:0;transform:translateY(4px);}to{opacity:1;transform:none;}}
+
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:14px;margin-bottom:22px;}
+.kpi{background:var(--card);border-radius:var(--radius);padding:16px 18px;border:1px solid var(--line);box-shadow:0 1px 2px rgba(20,30,40,.04);position:relative;overflow:hidden;}
+.kpi:before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--accent,var(--orange));}
+.kpi .lbl{font-size:11.5px;color:var(--sub);text-transform:uppercase;letter-spacing:.4px;font-weight:700;}
+.kpi .val{font-size:24px;font-weight:800;margin-top:6px;color:var(--navy2);}
+.kpi .note{font-size:11.5px;margin-top:5px;color:var(--sub);}
+.kpi .note.good{color:var(--green);font-weight:700;}
+.kpi .note.bad{color:var(--red);font-weight:700;}
+
+.grid2{display:grid;grid-template-columns:1.3fr 1fr;gap:16px;margin-bottom:18px;}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:18px;}
+@media(max-width:1000px){.grid2,.grid3{grid-template-columns:1fr;}}
+
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px 20px;box-shadow:0 1px 2px rgba(20,30,40,.04);margin-bottom:16px;}
+.card h3{margin:0 0 3px;font-size:14.5px;}
+.card .sub{color:var(--sub);font-size:12px;margin-bottom:12px;}
+.card canvas{max-height:280px;}
+
+table{width:100%;border-collapse:collapse;font-size:12.5px;}
+th{text-align:left;padding:8px 10px;background:#F7F9FA;color:var(--sub);font-size:11px;text-transform:uppercase;letter-spacing:.3px;border-bottom:1px solid var(--line);font-weight:700;}
+td{padding:8px 10px;border-bottom:1px solid var(--line);}
+tr:last-child td{border-bottom:none;}
+tr:hover td{background:#FCFAF6;}
+.tag{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11px;font-weight:700;}
+.tag.green{background:#E4F5E8;color:var(--green);}
+.tag.red{background:#FBE7E5;color:var(--red);}
+.tag.amber{background:#FCF1DD;color:var(--amber);}
+.tag.blue{background:#E5F1FC;color:var(--blue);}
+.tag.grey{background:#EDEFF1;color:var(--sub);}
+
+.bignum{font-size:34px;font-weight:800;color:var(--navy2);}
+.hs-wrap{display:flex;align-items:center;gap:22px;}
+.hs-ring{position:relative;width:130px;height:130px;flex-shrink:0;}
+.hs-ring svg{transform:rotate(-90deg);}
+.hs-ring .center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+.hs-ring .center b{font-size:30px;color:var(--navy2);}
+.hs-ring .center span{font-size:10px;color:var(--sub);text-transform:uppercase;}
+.hs-factors{flex:1;display:flex;flex-direction:column;gap:9px;}
+.hs-factor{display:flex;align-items:center;gap:10px;font-size:12.5px;}
+.hs-factor .fname{width:100px;color:var(--sub);}
+.hs-bar{flex:1;height:8px;background:#EDEFF1;border-radius:6px;overflow:hidden;}
+.hs-bar i{display:block;height:100%;border-radius:6px;}
+.hs-factor .fval{width:36px;text-align:right;font-weight:700;}
+
+.insight{border-left:4px solid var(--orange);background:#FFF8EE;padding:11px 15px;border-radius:8px;font-size:13px;margin-bottom:10px;line-height:1.5;}
+.insight b{color:var(--navy2);}
+.insight.crit{border-color:var(--red);background:#FDEEED;}
+.insight.good{border-color:var(--green);background:#EAF7ED;}
+
+.action-item{display:flex;gap:12px;padding:13px 15px;border:1px solid var(--line);border-radius:11px;margin-bottom:10px;align-items:flex-start;}
+.action-item .pri{width:8px;align-self:stretch;border-radius:4px;flex-shrink:0;}
+.action-item .body{flex:1;}
+.action-item .title{font-weight:700;font-size:13.5px;margin-bottom:2px;}
+.action-item .meta{font-size:11.5px;color:var(--sub);}
+.pri.high{background:var(--red);}
+.pri.med{background:var(--amber);}
+.pri.low{background:var(--blue);}
+
+.note-banner{background:#EAF2FB;border:1px solid #C9DEF3;color:#1a4a76;font-size:12px;padding:10px 15px;border-radius:10px;margin-bottom:16px;}
+.rootcause-row{display:flex;align-items:center;gap:14px;padding:12px 0;border-bottom:1px solid var(--line);}
+.rootcause-row:last-child{border-bottom:none;}
+.rc-name{width:190px;font-weight:700;font-size:13px;}
+.rc-bar-wrap{flex:1;height:10px;background:#EDEFF1;border-radius:6px;overflow:hidden;}
+.rc-bar{height:100%;border-radius:6px;}
+.rc-conf{width:110px;font-size:11.5px;color:var(--sub);text-align:right;}
+
+.scrollx{overflow-x:auto;}
+::-webkit-scrollbar{width:8px;height:8px;}
+::-webkit-scrollbar-thumb{background:#c7cdd3;border-radius:6px;}
+</style>
+</head>
+<body>
+<div class="app">
+
+<div class="sidebar">
+  <div class="brand"><div class="name">Casa<span>foyer</span></div><div class="sub">Amazon Seller Intelligence</div></div>
+  <nav id="navList"></nav>
+  <div class="datapanel">
+    <div class="dp-label">Dashboard Data</div>
+    <button class="dp-btn" id="uploadBtn" type="button">⟲ Update with new file</button>
+    <input type="file" id="fileInput" accept=".xlsx,.xls" style="display:none">
+    <div class="dp-status" id="dpStatus">Loaded from originally shared workbook.</div>
+  </div>
+</div>
+
+<div class="main">
+
+<div class="page active" id="page-exec">
+  <div class="pagehead">
+    <div><h1>Executive Overview</h1><div class="desc">Blended snapshot across the Business, Advertising, Campaign and Profit &amp; Loss reports in the uploaded workbook.</div></div>
+    <div class="datebadge" id="badge-exec">–</div>
+  </div>
+
+  <div class="note-banner">📊 <b>About this data:</b> Each report in the uploaded workbook can cover a different window (Business Report, P&amp;L, Ad reports, Returns, etc. are pulled straight from their own sheets). No prior-period file is assumed, so WoW/MoM deltas are not fabricated — figures shown are the real totals for each report's own range. Use <b>Update with new file</b> in the sidebar any time to refresh every number, table and chart on this dashboard from a new export.</div>
+
+  <div class="kpi-grid" id="execKpis"></div>
+
+  <div class="grid2">
+    <div class="card">
+      <h3>Business Health Score</h3>
+      <div class="sub">Composite of traffic, conversion, profitability and inventory signals from the uploaded reports</div>
+      <div class="hs-wrap">
+        <div class="hs-ring"><canvas id="healthRing" width="130" height="130"></canvas>
+          <div class="center"><b id="healthScoreNum">–</b><span>/ 100</span></div>
+        </div>
+        <div class="hs-factors" id="healthFactors"></div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Sales Contribution by Product</h3>
+      <div class="sub">Share of ordered product sales</div>
+      <canvas id="execPie"></canvas>
+    </div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <h3>Ad Spend vs Sales by Campaign</h3>
+      <div class="sub">Top campaigns by spend (converted to USD)</div>
+      <canvas id="execAdBar"></canvas>
+    </div>
+    <div class="card">
+      <h3>Traffic Funnel</h3>
+      <div class="sub">Business Report, all SKUs combined</div>
+      <canvas id="execFunnel"></canvas>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Top-line Executive Summary</h3>
+    <div id="execInsights"></div>
+  </div>
+</div>
+
+
+<div class="page" id="page-sales">
+  <div class="pagehead"><div><h1>Sales &amp; Product Performance</h1><div class="desc">Business Report breakdown across every Parent/Child ASIN.</div></div>
+  <div class="datebadge" id="badge-sales">–</div></div>
+
+  <div class="grid2">
+    <div class="card"><h3>Top Revenue Products</h3><div class="sub">Ranked by ordered product sales</div><canvas id="salesTopBar"></canvas></div>
+    <div class="card"><h3>Conversion vs Traffic</h3><div class="sub">Unit session % vs sessions — bubble size = sales</div><canvas id="salesScatter"></canvas></div>
+  </div>
+
+  <div class="card">
+    <h3>Full Product Table</h3>
+    <div class="scrollx"><table>
+      <tr><th>Product</th><th>SKU</th><th>Sessions</th><th>Buy Box %</th><th>Units</th><th>Unit Session %</th><th>Sales</th></tr>
+      <tbody id="salesProductTable"></tbody>
+    </table></div>
+  </div>
+
+  <div class="card">
+    <h3>Root Cause Signals — Bottom Performers</h3>
+    <div id="salesRootCause"></div>
+  </div>
+</div>
+
+
+<div class="page" id="page-ads">
+  <div class="pagehead"><div><h1>Advertising Dashboard</h1><div class="desc">Campaign Report + Placement Report + account-level Advertising summary.</div></div>
+  <div class="datebadge" id="badge-ads">–</div></div>
+
+  <div class="kpi-grid" id="adsKpis"></div>
+
+  <div class="grid2">
+    <div class="card"><h3>Spend vs Sales by Campaign</h3><div class="sub">All campaigns</div><canvas id="adSpendSales"></canvas></div>
+    <div class="card"><h3>Spend by Placement</h3><div class="sub">Placement Report</div><canvas id="adPlacement"></canvas></div>
+  </div>
+
+  <div class="card">
+    <h3>Campaign Performance Table</h3>
+    <div class="scrollx"><table>
+    <tr><th>Campaign</th><th>Country</th><th>Status</th><th>Impr.</th><th>Clicks</th><th>Spend</th><th>Sales</th><th>Orders</th><th>ACOS</th></tr>
+    <tbody id="campaignTable"></tbody>
+    </table></div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <h3>Placement Breakdown</h3>
+      <table><tr><th>Placement</th><th>Impr.</th><th>Clicks</th><th>Spend</th><th>Sales</th><th>Orders</th></tr><tbody id="placementTable"></tbody></table>
+    </div>
+    <div class="card">
+      <h3>Recommendations</h3>
+      <div id="adRecs"></div>
+    </div>
+  </div>
+</div>
+
+
+<div class="page" id="page-keywords">
+  <div class="pagehead"><div><h1>Keyword Analysis</h1><div class="desc">Search Term Report across all manual/auto campaigns.</div></div>
+  <div class="datebadge" id="badge-keywords">–</div></div>
+
+  <div class="kpi-grid" id="keywordsKpis"></div>
+
+  <div class="card">
+    <h3>Keyword Funnel</h3>
+    <div class="sub">Impressions → Clicks → Orders across the Search Term Report</div>
+    <canvas id="kwFunnel"></canvas>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <h3>Top Converting Search Terms</h3>
+      <table><tr><th>Term</th><th>Impr.</th><th>Clicks</th><th>Spend</th><th>Sales</th><th>Orders</th></tr><tbody id="topTermsTable"></tbody></table>
+    </div>
+    <div class="card">
+      <h3>High Spend, Zero Sales — Negative Keyword Candidates</h3>
+      <table><tr><th>Term</th><th>Impr.</th><th>Clicks</th><th>Spend</th><th></th></tr><tbody id="wasteTermsTable"></tbody></table>
+    </div>
+  </div>
+</div>
+
+
+<div class="page" id="page-inventory">
+  <div class="pagehead"><div><h1>Inventory Dashboard</h1><div class="desc">Inventory Report across active SKUs.</div></div>
+  <div class="datebadge" id="badge-inventory">–</div></div>
+
+  <div class="kpi-grid" id="inventoryKpis"></div>
+
+  <div class="grid2">
+    <div class="card"><h3>Stock Level by SKU</h3><div class="sub">Sorted lowest to highest</div><canvas id="invBar"></canvas></div>
+    <div class="card">
+      <h3>Stockout Alerts</h3>
+      <div class="sub">SKUs currently showing 0 available units</div>
+      <div id="invAlerts"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Full Inventory Table</h3>
+    <div class="scrollx"><table><tr><th>SKU</th><th>ASIN</th><th>Status</th><th style="text-align:right">Qty Available</th></tr><tbody id="inventoryTable"></tbody></table></div>
+  </div>
+</div>
+
+
+<div class="page" id="page-pricing">
+  <div class="pagehead"><div><h1>Pricing Dashboard</h1><div class="desc">Current list price per SKU (Pricing Report) cross-referenced with units sold.</div></div>
+  <div class="datebadge" id="badge-pricing">–</div></div>
+
+  <div class="grid2">
+    <div class="card"><h3>Price vs Units Sold</h3><div class="sub">Bubble size = revenue</div><canvas id="priceScatter"></canvas></div>
+    <div class="card"><h3>Price Distribution</h3><div class="sub">Current list prices across catalog</div><canvas id="priceHist"></canvas></div>
+  </div>
+
+  <div class="card">
+    <h3>Pricing Table</h3>
+    <div class="scrollx"><table><tr><th>SKU</th><th>ASIN</th><th>List Price</th><th>Units Sold</th><th>Revenue</th></tr><tbody id="pricingTable"></tbody></table></div>
+  </div>
+  <div class="note-banner">ℹ️ Coupon, discount and competitor-price panels from the original spec are shown only if those fields exist in the uploaded Pricing Report — they are never estimated.</div>
+</div>
+
+
+<div class="page" id="page-cx">
+  <div class="pagehead"><div><h1>Customer Experience</h1><div class="desc">Voice of Customer + FBA Customer Returns, latest snapshot.</div></div>
+  <div class="datebadge" id="badge-cx">–</div></div>
+
+  <div class="kpi-grid" id="cxKpis"></div>
+
+  <div class="grid2">
+    <div class="card"><h3>Return Reasons</h3><div class="sub">FBA Customer Returns report</div><canvas id="returnReasons"></canvas></div>
+    <div class="card">
+      <h3>Products At Risk (Return Badge)</h3>
+      <div class="sub">Flagged by Amazon's Voice of Customer program</div>
+      <table><tr><th>Product</th><th>ASIN</th><th>Rating</th></tr><tbody id="atriskTable"></tbody></table>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Return Reason Detail</h3>
+    <table><tr><th>Reason</th><th>Units</th></tr><tbody id="reasonTable"></tbody></table>
+  </div>
+</div>
+
+
+<div class="page" id="page-profit">
+  <div class="pagehead"><div><h1>Profit &amp; Loss Dashboard</h1><div class="desc">Amazon Profit or P&amp;L transaction export.</div></div>
+  <div class="datebadge" id="badge-profit">–</div></div>
+
+  <div class="kpi-grid" id="profitKpis"></div>
+
+  <div class="grid2">
+    <div class="card"><h3>Fee Breakdown</h3><div class="sub">Revenue vs each deduction</div><canvas id="feeWaterfall"></canvas></div>
+    <div class="card"><h3>Profit Contribution by SKU</h3><canvas id="profitBySku"></canvas></div>
+  </div>
+
+  <div class="card">
+    <h3>SKU-level P&amp;L</h3>
+    <table><tr><th>SKU</th><th>Units</th><th>Revenue</th><th>Selling Fees</th><th>FBA Fees</th><th>Net</th></tr><tbody id="plTable"></tbody></table>
+  </div>
+  <div class="note-banner">ℹ️ COGS / landed cost is not present in the uploaded reports, so "Gross Profit" here means Revenue − Selling Fees − FBA Fees − Promo Rebates (pre-COGS contribution margin), not final net profit after product cost.</div>
+</div>
+
+
+<div class="page" id="page-rootcause">
+  <div class="pagehead"><div><h1>Root Cause Analysis</h1><div class="desc">Automated pattern detection across the uploaded reports — each factor scored by evidence strength found in the data.</div></div></div>
+  <div class="card"><div id="rootCauseList"></div></div>
+</div>
+
+
+<div class="page" id="page-actions">
+  <div class="pagehead"><div><h1>Action Center</h1><div class="desc">Prioritized, data-backed recommendations generated from this workbook.</div></div></div>
+  <div class="card"><div id="actionList"></div></div>
+</div>
+
+</div>
+</div>
+
+<script>
+let DATA = {"exec_kpis": {"sessions": 2295, "pageviews": 3307, "units": 174, "orders": 152, "sales": 4104.88, "buybox_avg": 99.91, "unit_session_pct": 7.58, "asp": 23.59}, "br_products": [{"title": "Casafoyer Small 9oz Coffee Cups Set of 4, Double Wall Borosi", "sku": "RS-R1EX-8E3G", "asin": "B0FDQ88THW", "sessions": 879.0, "pageviews": 1297.0, "buybox": 100.0, "units": 66.0, "unitsession": 7.51, "sales": 1960.38, "orders": 54.0}, {"title": "Casafoyer Front Door Mat 30\" x 17\" \u2013 Natural Coir Doormat wi", "sku": "CF-CRD-01", "asin": "B0DRYK5P67", "sessions": 460.0, "pageviews": 695.0, "buybox": 99.4, "units": 49.0, "unitsession": 10.65, "sales": 1465.01, "orders": 46.0}, {"title": "CASAFOYER Glass Soap Dispenser (15 Oz) | Refillable Dishwash", "sku": "CF-SD-BLUE", "asin": "B0DVYXQRSN", "sessions": 174.0, "pageviews": 229.0, "buybox": 100.0, "units": 30.0, "unitsession": 17.24, "sales": 239.7, "orders": 23.0}, {"title": "CASAFOYER Garlic Crusher Stainless Steel | Mincer Tool | Rus", "sku": "CF-GPS-3", "asin": "B0DRK5XHVD", "sessions": 41.0, "pageviews": 52.0, "buybox": 100.0, "units": 14.0, "unitsession": 34.15, "sales": 167.86, "orders": 14.0}, {"title": "Casafoyer Throw Pillow Inserts (18\"x18\") | Set of 4 | Easy M", "sku": "CF-TPI-4", "asin": "B0DFWPTG8C", "sessions": 13.0, "pageviews": 17.0, "buybox": 100.0, "units": 1.0, "unitsession": 7.69, "sales": 39.99, "orders": 1.0}, {"title": "Casafoyer Pasta Bowls Set of 6, 30 Oz Large White Porcelain ", "sku": "CF-PP-6", "asin": "B0DRKFL5H6", "sessions": 20.0, "pageviews": 29.0, "buybox": 100.0, "units": 1.0, "unitsession": 5.0, "sales": 39.99, "orders": 1.0}, {"title": "Casafoyer Front Door Mat 30\" x 17\" \u2013 Natural Coir Doormat wi", "sku": "CF-CRD-01_FBM", "asin": "B0DRYK5P67", "sessions": 460.0, "pageviews": 695.0, "buybox": 99.4, "units": 1.0, "unitsession": 0.22, "sales": 29.99, "orders": 1.0}, {"title": "CASAFOYER Locking Grip Pliers - Heavy-Duty Vise Grip with Wi", "sku": "CF-HT-LGP-01", "asin": "B0D9HCCL5N", "sessions": 42.0, "pageviews": 45.0, "buybox": 100.0, "units": 2.0, "unitsession": 4.76, "sales": 29.98, "orders": 2.0}, {"title": "CASAFOYER Glass Soap Dispenser (15 Oz - Pack of 2) | Refilla", "sku": "CF-SD-WH02", "asin": "B0DVZNMLYK", "sessions": 47.0, "pageviews": 58.0, "buybox": 100.0, "units": 2.0, "unitsession": 4.26, "sales": 27.78, "orders": 2.0}, {"title": "Casafoyer Combination Wrench Set, 6\u2011Piece Metric Ratchet Wre", "sku": "CF-HT-CS-6PC", "asin": "B0D9H5J2W1", "sessions": 42.0, "pageviews": 57.0, "buybox": 100.0, "units": 2.0, "unitsession": 4.76, "sales": 26.98, "orders": 2.0}, {"title": "Casafoyer Throw Pillow Inserts (18\"x18\") | Set of 2 | Easy M", "sku": "CF-TPI-2", "asin": "B0DFWPCP2J", "sessions": 16.0, "pageviews": 17.0, "buybox": 100.0, "units": 1.0, "unitsession": 6.25, "sales": 24.99, "orders": 1.0}, {"title": "CASAFOYER Pipe Cutter Tool for Copper, Aluminum, Brass & Pla", "sku": "CF-HT-PC-01", "asin": "B0D9HD7B5Y", "sessions": 31.0, "pageviews": 32.0, "buybox": 100.0, "units": 2.0, "unitsession": 6.45, "sales": 19.98, "orders": 2.0}, {"title": "CASAFOYER 16 in 1 Vegetable Chopper, Mandoline Slicer and Fo", "sku": "CF-VC-16", "asin": "B0F2TND9C5", "sessions": 36.0, "pageviews": 45.0, "buybox": 100.0, "units": 1.0, "unitsession": 2.78, "sales": 17.57, "orders": 1.0}, {"title": "CASAFOYER Glass Soap Dispenser (15 Oz) | Refillable Dishwash", "sku": "CF-SD-WH", "asin": "B0DVZJPRTH", "sessions": 26.0, "pageviews": 27.0, "buybox": 100.0, "units": 1.0, "unitsession": 3.85, "sales": 7.99, "orders": 1.0}, {"title": "CASAFOYER 12 Piece Rug Tape, Non Slip Rug Gripper for Hardwo", "sku": "CF-RP-TRAP-12", "asin": "B0DSWFJKM7", "sessions": 8.0, "pageviews": 12.0, "buybox": 100.0, "units": 1.0, "unitsession": 12.5, "sales": 6.69, "orders": 1.0}], "adv_totals": {"impressions": 93087, "clicks": 445, "spend": 360.9, "sales": 1251.49, "purchases": 48, "acos": 28.84, "roas": 3.47, "ctr": 0.48, "cpc": 0.81}, "camp_list": [{"name": "Casafoyer - Welcome Door Mat -  Auto", "country": "United States", "status": "ENABLED", "impressions": 60260, "clicks": 245, "spend": 192.98, "sales": 821.72, "orders": 28, "acos": 23.5}, {"name": "Casafoyer - Coffee Cups - Manual - HSV - Phrase Keywords", "country": "United States", "status": "PAUSED", "impressions": 53823, "clicks": 241, "spend": 188.98, "sales": 209.93, "orders": 5, "acos": 90.0}, {"name": "Casafoyer -Garlic Press - KW (Phrase) - Reactivated", "country": "United States", "status": "ENABLED", "impressions": 8441, "clicks": 41, "spend": 75.13, "sales": 143.88, "orders": 12, "acos": 52.2}, {"name": "Casafoyer - Door Mat - Manual - HSV Keywords", "country": "United States", "status": "ENABLED", "impressions": 10878, "clicks": 38, "spend": 33.94, "sales": 0.0, "orders": 0, "acos": null}, {"name": "Casafoyer - Soap Dispenser - Manual - KWs", "country": "United States", "status": "PAUSED", "impressions": 8226, "clicks": 38, "spend": 18.15, "sales": 0.0, "orders": 0, "acos": null}, {"name": "Casafoyer - Coffee Mugs - PAT", "country": "United States", "status": "ENABLED", "impressions": 3282, "clicks": 25, "spend": 15.59, "sales": 89.97, "orders": 3, "acos": 17.3}, {"name": "Casafoyer - Door Mat - PT", "country": "United States", "status": "ENABLED", "impressions": 2856, "clicks": 22, "spend": 13.84, "sales": 149.95, "orders": 2, "acos": 9.2}, {"name": "Casafoyer - Coffee Mugs - PT 2", "country": "United States", "status": "ENABLED", "impressions": 2258, "clicks": 17, "spend": 11.33, "sales": 29.99, "orders": 1, "acos": 37.8}, {"name": "Casafoyer - Soap Dispenser - Auto", "country": "United States", "status": "ENABLED", "impressions": 2545, "clicks": 36, "spend": 9.62, "sales": 15.98, "orders": 2, "acos": 60.2}, {"name": "Casafoyer - Coffee Cups - Manual - LSV - Phrase Keywords", "country": "United States", "status": "ENABLED", "impressions": 2244, "clicks": 20, "spend": 7.57, "sales": 0.0, "orders": 0, "acos": null}, {"name": "Casafoyer - Door Mat - Manual - LSV Keywords", "country": "United States", "status": "ENABLED", "impressions": 323, "clicks": 1, "spend": 0.9, "sales": 0.0, "orders": 0, "acos": null}, {"name": "Casafoyer - Throw Pillow - Top Performing Keywords", "country": "Canada", "status": "PAUSED", "impressions": 16000, "clicks": 3, "spend": 0.0, "sales": 0.0, "orders": 0, "acos": null}, {"name": "Casafoyer - Throw Pillow - SKW - 18x18 pillow inserts set of 4", "country": "Canada", "status": "ENABLED", "impressions": 1494, "clicks": 1, "spend": 0.0, "sales": 0.0, "orders": 0, "acos": null}, {"name": "Casafoyer - Coffee Mugs - Auto", "country": "Canada", "status": "ENABLED", "impressions": 6840, "clicks": 31, "spend": 0.0, "sales": 0.0, "orders": 0, "acos": null}, {"name": "Casafoyer - Coffee Mugs - Manual - KWs", "country": "Canada", "status": "ENABLED", "impressions": 16264, "clicks": 57, "spend": 0.0, "sales": 0.0, "orders": 1, "acos": null}, {"name": "Casafoyer - Coffee Cups - Manual - HSV - Phrase Keywords", "country": "Canada", "status": "ENABLED", "impressions": 4362, "clicks": 16, "spend": 0.0, "sales": 0.0, "orders": 0, "acos": null}, {"name": "Casafoyer - Door Mat - KW (Exact)", "country": "Canada", "status": "ENABLED", "impressions": 111689, "clicks": 409, "spend": 0.0, "sales": 0.0, "orders": 22, "acos": null}, {"name": "Casafoyer - Soap Dispenser - KW", "country": "Canada", "status": "PAUSED", "impressions": 9488, "clicks": 50, "spend": 0.0, "sales": 0.0, "orders": 3, "acos": null}, {"name": "Casafoyer - Soap Dispenser - Auto - Low Bid", "country": "Canada", "status": "ENABLED", "impressions": 205, "clicks": 2, "spend": 0.0, "sales": 0.0, "orders": 0, "acos": null}], "campaign_totals": {"spend": 568.03, "sales": 1461.42, "orders": 79, "clicks": 1293, "impressions": 321478, "acos": 38.87, "roas": 2.57, "tacos": 13.84}, "placement_data": [{"Placement": "Off Amazon", "impressions": 420.0, "clicks": 0.0, "spend": 0.0, "sales": 0.0, "orders": 0.0}, {"Placement": "Product pages on Amazon", "impressions": 345940.0, "clicks": 1136.0, "spend": 806.3, "sales": 1734.42, "orders": 51.0}, {"Placement": "Rest of search on Amazon", "impressions": 53147.0, "clicks": 429.0, "spend": 302.15, "sales": 692.9399999999999, "orders": 24.0}, {"Placement": "Top of Search on Amazon", "impressions": 3280.0, "clicks": 95.0, "spend": 112.41, "sales": 467.9, "orders": 17.0}], "st_totals": {"impressions": 200952, "clicks": 1662, "spend": 1222.41, "sales": 2895.26, "orders": 92}, "top_terms_sales": [{"Customer Search Term": "welcome mat outdoor", "spend": 311.94, "sales": 921.23, "clicks": 386.0, "impressions": 107454.0, "orders": 22.0}, {"Customer Search Term": "double walled glass coffee mugs", "spend": 103.26, "sales": 179.94, "clicks": 141.0, "impressions": 21225.0, "orders": 5.0}, {"Customer Search Term": "b09ftbpj7s", "spend": 8.79, "sales": 149.95, "clicks": 13.0, "impressions": 601.0, "orders": 2.0}, {"Customer Search Term": "double glass coffee cups", "spend": 69.58, "sales": 149.95, "clicks": 87.0, "impressions": 23515.0, "orders": 3.0}, {"Customer Search Term": "welcome mats for front door", "spend": 23.31, "sales": 119.96, "clicks": 27.0, "impressions": 1812.0, "orders": 4.0}, {"Customer Search Term": "b09y4ms11n", "spend": 7.76, "sales": 59.98, "clicks": 12.0, "impressions": 1780.0, "orders": 2.0}, {"Customer Search Term": "double walled glass espresso cups", "spend": 37.46, "sales": 59.98, "clicks": 53.0, "impressions": 8879.0, "orders": 2.0}, {"Customer Search Term": "outdoor coir front door mats", "spend": 2.46, "sales": 59.98, "clicks": 3.0, "impressions": 86.0, "orders": 2.0}, {"Customer Search Term": "front porch decor", "spend": 0.69, "sales": 41.98, "clicks": 1.0, "impressions": 6.0, "orders": 2.0}, {"Customer Search Term": "clear coffee mugs", "spend": 1.71, "sales": 41.54, "clicks": 3.0, "impressions": 38.0, "orders": 1.0}], "high_spend_no_sales": [{"Customer Search Term": "outdoor doormats", "spend": 20.259999999999998, "clicks": 24.0, "impressions": 3609.0}, {"Customer Search Term": "welcome mat", "spend": 8.84, "clicks": 13.0, "impressions": 980.0}, {"Customer Search Term": "clear coffee mugs set of 4", "spend": 8.540000000000001, "clicks": 14.0, "impressions": 551.0}, {"Customer Search Term": "welcome front door mat", "spend": 6.52, "clicks": 7.0, "impressions": 351.0}, {"Customer Search Term": "glass espresso cups", "spend": 6.27, "clicks": 11.0, "impressions": 989.0}, {"Customer Search Term": "coffee mugs set of 4", "spend": 5.54, "clicks": 9.0, "impressions": 768.0}, {"Customer Search Term": "double walled glass coffee mugs", "spend": 5.44, "clicks": 10.0, "impressions": 470.0}, {"Customer Search Term": "espresso mugs", "spend": 5.25, "clicks": 8.0, "impressions": 465.0}, {"Customer Search Term": "double wall glass coffee mugs", "spend": 5.23, "clicks": 9.0, "impressions": 184.0}, {"Customer Search Term": "glass tea cups", "spend": 5.15, "clicks": 10.0, "impressions": 1802.0}], "inv_total": 4498, "oos_list": ["CF-Burner-01_BLK", "CF-HT-PC-01", "FBA-CF-Burner-01_GRN", "SKU: CF-Burner-04", "CF-Burner-01_BLU", "CF-HT-AW-01", "SP-VWIP-AACH"], "inv_data": [{"seller-sku": "CF-Burner-01_BLK", "fulfillment-channel-sku": "X003XTMHBB", "asin": "B0CG1RJ7RP", "Quantity Available": 0.0}, {"seller-sku": "FBA-CF-Burner-01_GRN", "fulfillment-channel-sku": "X0050XIDJD", "asin": "B0CG1TP9JN", "Quantity Available": 0.0}, {"seller-sku": "SKU: CF-Burner-04", "fulfillment-channel-sku": "X003XTJJ71", "asin": "B0CG5VJ6NM", "Quantity Available": 0.0}, {"seller-sku": "CF-HT-PC-01", "fulfillment-channel-sku": "B0D9HD7B5Y", "asin": "B0D9HD7B5Y", "Quantity Available": 0.0}, {"seller-sku": "CF-Burner-01_BLU", "fulfillment-channel-sku": "X003XTLVGD", "asin": "B0CG1QL6CB", "Quantity Available": 0.0}, {"seller-sku": "SP-VWIP-AACH", "fulfillment-channel-sku": "B0D9H4V2GG", "asin": "B0D9H4V2GG", "Quantity Available": 0.0}, {"seller-sku": "CF-HT-AW-01", "fulfillment-channel-sku": "B0D9HC1PNG", "asin": "B0D9HC1PNG", "Quantity Available": 0.0}, {"seller-sku": "CF-HT-LPS-01", "fulfillment-channel-sku": "B0D9H9QQG9", "asin": "B0D9H9QQG9", "Quantity Available": 4.0}, {"seller-sku": "CF-HT-LGP-01", "fulfillment-channel-sku": "B0D9HCCL5N", "asin": "B0D9HCCL5N", "Quantity Available": 8.0}, {"seller-sku": "CF-LG-HBF-02", "fulfillment-channel-sku": "B0D6NBJJJV", "asin": "B0D6NBJJJV", "Quantity Available": 9.0}, {"seller-sku": "CF-PP-6", "fulfillment-channel-sku": "X004II749B", "asin": "B0DRKFL5H6", "Quantity Available": 15.0}, {"seller-sku": "CF-TPI-4", "fulfillment-channel-sku": "B0DFWPTG8C", "asin": "B0DFWPTG8C", "Quantity Available": 23.0}, {"seller-sku": "CF-HT-CS-6PC", "fulfillment-channel-sku": "B0D9H5J2W1", "asin": "B0D9H5J2W1", "Quantity Available": 26.0}, {"seller-sku": "IZ-TWYL-VPU0", "fulfillment-channel-sku": "B0DJPQSJ1Q", "asin": "B0DJPQSJ1Q", "Quantity Available": 33.0}, {"seller-sku": "CF-TPI-2", "fulfillment-channel-sku": "B0DFWPCP2J", "asin": "B0DFWPCP2J", "Quantity Available": 35.0}, {"seller-sku": "CF-TL-24", "fulfillment-channel-sku": "B0DG5YWBXQ", "asin": "B0DG5YWBXQ", "Quantity Available": 42.0}, {"seller-sku": "CF-VC-16", "fulfillment-channel-sku": "B0F2TND9C5", "asin": "B0F2TND9C5", "Quantity Available": 58.0}, {"seller-sku": "CF-GPS-3", "fulfillment-channel-sku": "X004II9N27", "asin": "B0DRK5XHVD", "Quantity Available": 69.0}, {"seller-sku": "CF-SD-WH02", "fulfillment-channel-sku": "B0DVZNMLYK", "asin": "B0DVZNMLYK", "Quantity Available": 101.0}, {"seller-sku": "CF-RP-TRIANGLE-12", "fulfillment-channel-sku": "X004II5S4J", "asin": "B0DRK8XS5Z", "Quantity Available": 121.0}, {"seller-sku": "CF-RP-TRAP-12", "fulfillment-channel-sku": "B0DSWFJKM7", "asin": "B0DSWFJKM7", "Quantity Available": 193.0}, {"seller-sku": "CF-CRD-01", "fulfillment-channel-sku": "X004IOP4C9", "asin": "B0DRYK5P67", "Quantity Available": 202.0}, {"seller-sku": "RS-R1EX-8E3G", "fulfillment-channel-sku": "B0FDQ88THW", "asin": "B0FDQ88THW", "Quantity Available": 349.0}, {"seller-sku": "CF-SD-WH", "fulfillment-channel-sku": "B0DVZJPRTH", "asin": "B0DVZJPRTH", "Quantity Available": 1604.0}, {"seller-sku": "CF-SD-BLUE", "fulfillment-channel-sku": "B0DVYXQRSN", "asin": "B0DVYXQRSN", "Quantity Available": 1606.0}], "pricing_data": [{"seller-sku": "CF-SD-WH", "asin": "B0DVZJPRTH", "Pricing": 7.99}, {"seller-sku": "CF-SD-BLUE", "asin": "B0DVYXQRSN", "Pricing": 7.99}, {"seller-sku": "CF-CRD-01", "asin": "B0DRYK5P67", "Pricing": 29.99}, {"seller-sku": "CF-SD-WH02", "asin": "B0DVZNMLYK", "Pricing": 14.49}, {"seller-sku": "CF-GPS-3", "asin": "B0DRK5XHVD", "Pricing": 11.99}, {"seller-sku": "CF-TPI-4", "asin": "B0DFWPTG8C", "Pricing": 39.99}, {"seller-sku": "CF-Burner-01_BLK", "asin": "B0CG1RJ7RP", "Pricing": 13.99}, {"seller-sku": "CF-TL-24", "asin": "B0DG5YWBXQ", "Pricing": 13.49}, {"seller-sku": "CF-RP-TRAP-12", "asin": "B0DSWFJKM7", "Pricing": 6.69}, {"seller-sku": "CF-LG-HBF-02", "asin": "B0D6NBJJJV", "Pricing": 21.99}, {"seller-sku": "CF-HT-PC-01", "asin": "B0D9HD7B5Y", "Pricing": 9.99}, {"seller-sku": "RS-R1EX-8E3G", "asin": "B0FDQ88THW", "Pricing": 29.99}, {"seller-sku": "CF-RP-TRIANGLE-12", "asin": "B0DRK8XS5Z", "Pricing": 9.98}, {"seller-sku": "CF-VC-16", "asin": "B0F2TND9C5", "Pricing": 18.49}, {"seller-sku": "FBA-CF-Burner-01_GRN", "asin": "B0CG1TP9JN", "Pricing": 12.99}, {"seller-sku": "SKU: CF-Burner-04", "asin": "B0CG5VJ6NM", "Pricing": 12.99}, {"seller-sku": "IZ-TWYL-VPU0", "asin": "B0DJPQSJ1Q", "Pricing": 39.99}, {"seller-sku": "CF-HT-CS-6PC", "asin": "B0D9H5J2W1", "Pricing": 9.44}, {"seller-sku": "CF-HT-LGP-01", "asin": "B0D9HCCL5N", "Pricing": 14.99}, {"seller-sku": "CF-TPI-2", "asin": "B0DFWPCP2J", "Pricing": 24.99}, {"seller-sku": "CF-HT-LPS-01", "asin": "B0D9H9QQG9", "Pricing": 19.99}, {"seller-sku": "CF-Burner-01_BLU", "asin": "B0CG1QL6CB", "Pricing": 15.99}, {"seller-sku": "CF-PP-6", "asin": "B0DRKFL5H6", "Pricing": 39.99}, {"seller-sku": "CF-HT-AW-01", "asin": "B0D9HC1PNG", "Pricing": 39.99}, {"seller-sku": "SP-VWIP-AACH", "asin": "B0D9H4V2GG", "Pricing": 49.99}], "voc_avg_rating": 4.17, "voc_health_counts": {"Excellent": 21, "Good": 2, "Poor": 1}, "voc_atrisk": [{"Product name": "Casafoyer Front Door Mat 30\" x 17\" - Natural Coir Doormat with Non-Slip Backing, Weather-Resistant Indoor Outdoor Welcome Mat", "ASIN": "B0DRYK5P67", "Star rating": 4.8}, {"Product name": "Casafoyer Pasta Bowls Set of 6, 30 Oz Large White Porcelain Bowls for Pasta, Salad, Soup & Cereal | Deep Serving Bowls with Lip Edge | Stackable, Microwave & Dishwasher Safe", "ASIN": "B0DRKFL5H6", "Star rating": 4.4}, {"Product name": "CASAFOYER Wooden Wild Birdfeeder | Hanging Bird Feeders for Outdoors | All Weather & Covered Bird Feeder | Easy to Assemble & Use | Bird Lover Gifts for Women", "ASIN": "B0D6NBJJJV", "Star rating": 3.8}], "returns_total_units": 13, "returns_by_reason": {"ORDERED_WRONG_ITEM": 3.0, "UNWANTED_ITEM": 3.0, "FOUND_BETTER_PRICE": 1.0, "NOT_COMPATIBLE": 1.0, "NOT_AS_DESCRIBED": 1.0, "NO_REASON_GIVEN": 1.0, "POOR_FIT": 1.0, "QUALITY_UNACCEPTABLE": 1.0, "UNDELIVERABLE_UNKNOWN": 1.0}, "returns_by_sku": {"CF-CRD-01": 5.0, "RS-R1EX-8E3G": 5.0, "CF-VC-16": 2.0, "CF-TPI-4": 1.0}, "pl_summary": {"revenue": 3856.9, "selling_fees": -564.77, "fba_fees": -1217.33, "promo_rebates": -204.39, "net": 1943.2, "units": 189, "orders": 159, "refunds": -137.73, "gross_profit": 1870.41, "margin_pct": 48.5}, "bysku_pl": [{"sku": "RS-R1EX-8E3G", "units": 69.0, "revenue": 1841.9199999999998, "fees": -272.13, "fba": -486.13, "net": 1038.44}, {"sku": "CF-CRD-01", "units": 47.0, "revenue": 1405.03, "fees": -206.94, "fba": -362.47, "net": 810.12}, {"sku": "CF-SD-BLUE", "units": 36.0, "revenue": 223.72, "fees": -33.0, "fba": -152.85, "net": 30.669999999999995}, {"sku": "CF-GPS-3", "units": 14.0, "revenue": 167.86, "fees": -24.93, "fba": -57.26, "net": 83.86999999999999}, {"sku": "CF-PP-6", "units": 1.0, "revenue": 39.99, "fees": -6.0, "fba": -13.43, "net": 20.56}, {"sku": "CF-CRD-01_FBM", "units": 1.0, "revenue": 29.99, "fees": -4.5, "fba": 0.0, "net": 25.49}, {"sku": "CF-HT-LGP-01", "units": 2.0, "revenue": 29.98, "fees": -0.6, "fba": -12.62, "net": -13.22}, {"sku": "CF-SD-WH02", "units": 4.0, "revenue": 27.78, "fees": -4.16, "fba": -41.879999999999995, "net": -18.26}, {"sku": "CF-HT-CS-6PC", "units": 2.0, "revenue": 26.98, "fees": -3.94, "fba": -9.52, "net": 12.85}, {"sku": "CF-TPI-2", "units": 1.0, "revenue": 24.99, "fees": -3.56, "fba": -7.96, "net": 12.22}, {"sku": "CF-HT-PC-01", "units": 2.0, "revenue": 19.98, "fees": -0.6, "fba": -5.16, "net": -5.76}, {"sku": "CF-SD-WH", "units": 5.0, "revenue": 7.99, "fees": -1.2, "fba": -45.760000000000005, "net": -38.97}, {"sku": "CF-RP-TRAP-12", "units": 1.0, "revenue": 6.69, "fees": -1.0, "fba": -2.58, "net": 3.11}, {"sku": "CF-TPI-4", "units": 2.0, "revenue": 4.0, "fees": -1.6799999999999997, "fba": -11.75, "net": -9.430000000000003}, {"sku": "CF-VC-16", "units": 2.0, "revenue": 0.0, "fees": -0.5300000000000002, "fba": -7.96, "net": -8.490000000000002}], "source_label": "Amazon_Sales_Analysis.xlsx", "voc_count": 24};
+</script>
+<script>
+/* ============================== CONFIG / STATE ============================== */
+const NAV = [
+ ['exec','📊','Executive Overview'],
+ ['sales','🛒','Sales & Products'],
+ ['ads','📢','Advertising'],
+ ['keywords','🔑','Keywords'],
+ ['inventory','📦','Inventory'],
+ ['pricing','💲','Pricing'],
+ ['cx','⭐','Customer Experience'],
+ ['profit','💰','Profit & Loss'],
+ ['rootcause','🧭','Root Cause'],
+ ['actions','✅','Action Center'],
+];
+const COLORS = {orange:'#FF9900', blue:'#0972D3', green:'#0A7A2A', red:'#C0261C', amber:'#B7791F', navy:'#232F3E', grey:'#9AA7B0'};
+const chartInstances = {};
+let currentPage = 'exec';
+
+function makeChart(id, config){
+  if(chartInstances[id]){ chartInstances[id].destroy(); }
+  const el = document.getElementById(id);
+  if(!el) return null;
+  const chart = new Chart(el, config);
+  chartInstances[id] = chart;
+  return chart;
+}
+
+/* ============================== NAV ============================== */
+function buildNav(){
+  const navEl = document.getElementById('navList');
+  navEl.innerHTML = '';
+  NAV.forEach(([id,ic,label])=>{
+    const div = document.createElement('div');
+    div.className = 'navitem' + (id===currentPage?' active':'');
+    div.dataset.page = id;
+    div.innerHTML = `<span class="ic">${ic}</span><span>${label}</span>`;
+    div.onclick = ()=>showPage(id);
+    navEl.appendChild(div);
+  });
+}
+function showPage(id){
+  currentPage = id;
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  document.querySelectorAll('.navitem').forEach(n=>n.classList.toggle('active', n.dataset.page===id));
+}
+
+/* ============================== FORMAT HELPERS ============================== */
+function fmtMoney(v){
+  if(v===null||v===undefined||isNaN(v)) return '—';
+  const neg = v<0; v=Math.abs(v);
+  const s = '$'+v.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+  return neg? '-'+s : s;
+}
+function fmtNum(v){ if(v===null||v===undefined||isNaN(v)) return '—'; return Math.round(v).toLocaleString(); }
+function esc(s){ return (s===undefined||s===null) ? '' : String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function kpi(label, val, note, noteClass, accent){
+  return `<div class="kpi" style="--accent:${accent||'#FF9900'}"><div class="lbl">${label}</div><div class="val">${val}</div>${note?`<div class="note ${noteClass||''}">${note}</div>`:''}</div>`;
+}
+
+/* ============================== FULL RENDER ============================== */
+function renderAll(){
+  renderExec();
+  renderSales();
+  renderAds();
+  renderKeywords();
+  renderInventory();
+  renderPricing();
+  renderCX();
+  renderProfit();
+  renderRootCause();
+  renderActions();
+}
+
+/* ---------------- EXECUTIVE ---------------- */
+function renderExec(){
+  const ek = DATA.exec_kpis, ct = DATA.campaign_totals, pl = DATA.pl_summary;
+  document.getElementById('badge-exec').textContent = `${DATA.br_products.length} SKUs · ${DATA.source_label||'workbook'}`;
+
+  document.getElementById('execKpis').innerHTML = [
+    kpi('Ordered Product Sales', fmtMoney(ek.sales), 'Business Report', '', '#FF9900'),
+    kpi('Units Ordered', fmtNum(ek.units), `${fmtNum(ek.orders)} order items`, '', '#0972D3'),
+    kpi('Sessions', fmtNum(ek.sessions), `${fmtNum(ek.pageviews)} page views`, '', '#0972D3'),
+    kpi('Unit Session %', ek.unit_session_pct+'%', 'Conversion rate (all SKUs)', '', '#0A7A2A'),
+    kpi('Buy Box %', ek.buybox_avg+'%', 'Healthy — near 100% avg', 'good', '#0A7A2A'),
+    kpi('Avg Selling Price', fmtMoney(ek.asp), 'Sales ÷ units', '', '#FF9900'),
+    kpi('TACOS', ct.tacos+'%', 'Ad spend ÷ ordered sales', '', '#B7791F'),
+    kpi('ACOS (Campaigns)', ct.acos+'%', 'US + CA campaigns, converted to USD', '', '#C0261C'),
+    kpi('ROAS (Campaigns)', ct.roas+'x', 'Sales ÷ spend', '', '#0A7A2A'),
+    kpi('Ad Spend', fmtMoney(ct.spend), `${fmtNum(ct.clicks)} clicks · ${fmtNum(ct.impressions)} impr.`, '', '#C0261C'),
+    kpi('Gross Profit', fmtMoney(pl.gross_profit), 'P&amp;L window', '', '#0A7A2A'),
+    kpi('Net Profit (Settled)', fmtMoney(pl.net), `${pl.margin_pct}% gross margin`, '', '#0A7A2A'),
+  ].join('');
+
+  const trafficScore = Math.min(100, (ek.sessions/2500)*100);
+  const convScore = Math.min(100, (ek.unit_session_pct/12)*100);
+  const profitScore = Math.min(100, Math.max(0,(pl.margin_pct/55)*100));
+  const oosCount = DATA.oos_list.length;
+  const invScore = Math.max(0, 100 - oosCount*10);
+  const overall = Math.round((trafficScore*0.25 + convScore*0.3 + profitScore*0.25 + invScore*0.2));
+
+  document.getElementById('healthScoreNum').textContent = overall;
+  const ringCanvas = document.getElementById('healthRing');
+  const ringCtx = ringCanvas.getContext('2d');
+  const r=55, cx=65, cy=65;
+  ringCtx.clearRect(0,0,130,130);
+  ringCtx.lineWidth=12; ringCtx.strokeStyle='#EDEFF1';
+  ringCtx.beginPath(); ringCtx.arc(cx,cy,r,0,2*Math.PI); ringCtx.stroke();
+  const pct = overall/100;
+  ringCtx.strokeStyle = overall>=70? COLORS.green : overall>=45? COLORS.amber : COLORS.red;
+  ringCtx.beginPath(); ringCtx.arc(cx,cy,r,-Math.PI/2, -Math.PI/2 + pct*2*Math.PI); ringCtx.lineCap='round'; ringCtx.stroke();
+
+  const factors = [
+    ['Traffic', trafficScore, COLORS.blue],
+    ['Conversion', convScore, COLORS.green],
+    ['Profitability', profitScore, COLORS.orange],
+    ['Inventory', invScore, COLORS.red],
+  ];
+  document.getElementById('healthFactors').innerHTML = factors.map(([name,val,color])=>`
+    <div class="hs-factor"><div class="fname">${name}</div><div class="hs-bar"><i style="width:${val}%;background:${color}"></i></div><div class="fval">${Math.round(val)}</div></div>
+  `).join('');
+
+  const top = DATA.br_products.slice(0,6);
+  const otherSales = DATA.br_products.slice(6).reduce((a,p)=>a+p.sales,0);
+  const pieLabels = top.map(p=>p.sku).concat(otherSales>0?['Other']:[]);
+  const pieVals = top.map(p=>p.sales).concat(otherSales>0?[otherSales]:[]);
+  makeChart('execPie', {type:'doughnut', data:{labels:pieLabels, datasets:[{data:pieVals, backgroundColor:['#FF9900','#0972D3','#0A7A2A','#B7791F','#C0261C','#7C5CBF','#9AA7B0']}]},
+    options:{responsive:true,maintainAspectRatio:false, plugins:{legend:{position:'right',labels:{boxWidth:10,font:{size:10}}}}}});
+
+  const campTop = DATA.camp_list.slice(0,8);
+  makeChart('execAdBar', {type:'bar', data:{labels:campTop.map(c=>String(c.name).replace('Casafoyer - ','').slice(0,18)),
+    datasets:[{label:'Spend',data:campTop.map(c=>c.spend),backgroundColor:COLORS.red},{label:'Sales',data:campTop.map(c=>c.sales),backgroundColor:COLORS.green}]},
+    options:{responsive:true,maintainAspectRatio:false, plugins:{legend:{position:'bottom',labels:{boxWidth:12,font:{size:11}}}}, scales:{x:{ticks:{font:{size:10}},grid:{display:false}},y:{ticks:{font:{size:10}},grid:{color:'#F0F2F4'}}}}});
+
+  makeChart('execFunnel', {type:'bar', data:{labels:['Sessions','Page Views','Units Ordered'], datasets:[{label:'Count', data:[ek.sessions, ek.pageviews, ek.units], backgroundColor:[COLORS.blue,COLORS.orange,COLORS.green]}]},
+    options:{responsive:true,maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{x:{grid:{display:false}},y:{grid:{color:'#F0F2F4'}}}}});
+
+  const insights = [];
+  const bestProd = DATA.br_products[0];
+  if(bestProd) insights.push(`<div class="insight"><b>${esc(bestProd.title)}</b> (SKU ${esc(bestProd.sku)}) drives ${((bestProd.sales/ek.sales)*100).toFixed(0)}% of ordered sales at a ${bestProd.unitsession}% unit-session rate — the strongest converter in the catalog.</div>`);
+  if(oosCount>0) insights.push(`<div class="insight crit"><b>${oosCount} SKUs are at 0 available units</b> right now, including ${esc(DATA.oos_list.slice(0,3).join(', '))}. Any sessions landing on these pages convert to $0.</div>`);
+  insights.push(`<div class="insight">Blended campaign ACOS is <b>${ct.acos}%</b> against a TACOS of <b>${ct.tacos}%</b> — advertising is profitable in aggregate but check the Advertising page for campaigns burning spend with zero attributed sales.</div>`);
+  insights.push(`<div class="insight good">Buy Box ownership averages <b>${ek.buybox_avg}%</b> across all SKUs — pricing and availability are not currently constraining featured-offer eligibility.</div>`);
+  document.getElementById('execInsights').innerHTML = insights.join('');
+}
+
+/* ---------------- SALES ---------------- */
+function renderSales(){
+  document.getElementById('badge-sales').textContent = `${DATA.br_products.length} active SKUs`;
+  const top = DATA.br_products.slice(0,10);
+  makeChart('salesTopBar', {type:'bar', data:{labels:top.map(p=>p.sku), datasets:[{label:'Sales', data:top.map(p=>p.sales), backgroundColor:COLORS.orange}]},
+    options:{responsive:true,maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{x:{ticks:{font:{size:10}},grid:{display:false}},y:{ticks:{font:{size:10}},grid:{color:'#F0F2F4'}}}}});
+
+  makeChart('salesScatter', {type:'bubble', data:{datasets:[{label:'SKU', data: DATA.br_products.map(p=>({x:p.sessions, y:p.unitsession, r: Math.max(4, Math.sqrt(Math.max(p.sales,1))/1.6)})), backgroundColor:'rgba(255,153,0,.55)'}]},
+    options:{responsive:true,maintainAspectRatio:false, plugins:{legend:{display:false}, tooltip:{callbacks:{label:(c)=>`Sessions ${c.raw.x}, Unit Session ${c.raw.y}%`}}}, scales:{x:{title:{display:true,text:'Sessions'}}, y:{title:{display:true,text:'Unit Session %'}}}}});
+
+  document.getElementById('salesProductTable').innerHTML = DATA.br_products.map(p=>`
+    <tr><td>${esc(p.title)}</td><td>${esc(p.sku)}</td><td>${fmtNum(p.sessions)}</td><td>${p.buybox}%</td><td>${fmtNum(p.units)}</td><td>${p.unitsession}%</td><td>${fmtMoney(p.sales)}</td></tr>
+  `).join('');
+
+  const bottom = DATA.br_products.slice(-5).reverse();
+  document.getElementById('salesRootCause').innerHTML = bottom.map(p=>{
+    let cause = 'Low traffic';
+    if(p.sessions>100 && p.unitsession<3) cause='Conversion issue — high traffic, low unit-session %';
+    else if(p.sessions<30) cause='Traffic issue — very few sessions this period';
+    return `<div class="insight"><b>${esc(p.title)}</b> (${esc(p.sku)}): ${fmtNum(p.sessions)} sessions, ${p.unitsession}% unit session, ${fmtMoney(p.sales)} sales — <b>${cause}</b>.</div>`;
+  }).join('');
+}
+
+/* ---------------- ADS ---------------- */
+function renderAds(){
+  const at = DATA.adv_totals, ct = DATA.campaign_totals, camp = DATA.camp_list;
+  document.getElementById('badge-ads').textContent = `${camp.length} campaigns`;
+
+  document.getElementById('adsKpis').innerHTML = [
+    kpi('Total Spend', fmtMoney(ct.spend), 'USD-equivalent, CAD @ 0.73', '', '#C0261C'),
+    kpi('Total Sales', fmtMoney(ct.sales), `${fmtNum(ct.orders)} orders`, '', '#0A7A2A'),
+    kpi('ACOS', ct.acos+'%', 'Spend ÷ Sales', '', '#C0261C'),
+    kpi('ROAS', ct.roas+'x', '', '', '#0A7A2A'),
+    kpi('CTR', at.ctr+'%', 'Account-level report', '', '#0972D3'),
+    kpi('CPC', fmtMoney(at.cpc), '', '', '#0972D3'),
+  ].join('');
+
+  makeChart('adSpendSales', {type:'bar', data:{labels:camp.map(c=>String(c.name).replace('Casafoyer - ','').slice(0,14)), datasets:[{label:'Spend',data:camp.map(c=>c.spend),backgroundColor:COLORS.red},{label:'Sales',data:camp.map(c=>c.sales),backgroundColor:COLORS.green}]},
+    options:{responsive:true,maintainAspectRatio:false, plugins:{legend:{position:'bottom',labels:{boxWidth:12,font:{size:11}}}}, scales:{x:{ticks:{maxRotation:90,minRotation:60,font:{size:9}},grid:{display:false}},y:{ticks:{font:{size:10}},grid:{color:'#F0F2F4'}}}}});
+
+  const pl_ = DATA.placement_data;
+  makeChart('adPlacement', {type:'doughnut', data:{labels:pl_.map(p=>p.Placement), datasets:[{data:pl_.map(p=>p.spend), backgroundColor:[COLORS.orange,COLORS.blue,COLORS.green,COLORS.grey]}]},
+    options:{responsive:true,maintainAspectRatio:false, plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:10}}}}}});
+
+  document.getElementById('campaignTable').innerHTML = camp.map(c=>`
+    <tr><td>${esc(c.name)}</td><td><span class="tag blue">${esc(c.country)}</span></td>
+    <td><span class="tag ${c.status==='ENABLED'?'green':'grey'}">${esc(c.status)}</span></td>
+    <td>${fmtNum(c.impressions)}</td><td>${fmtNum(c.clicks)}</td><td>${fmtMoney(c.spend)}</td><td>${fmtMoney(c.sales)}</td>
+    <td>${fmtNum(c.orders)}</td><td>${c.acos!==null?c.acos+'%':'—'}</td></tr>
+  `).join('');
+
+  document.getElementById('placementTable').innerHTML = pl_.map(p=>`
+    <tr><td>${esc(p.Placement)}</td><td>${fmtNum(p.impressions)}</td><td>${fmtNum(p.clicks)}</td><td>${fmtMoney(p.spend)}</td><td>${fmtMoney(p.sales)}</td><td>${fmtNum(p.orders)}</td></tr>
+  `).join('');
+
+  const zeroSalesCamps = camp.filter(c=>c.sales===0 && c.spend>5).sort((a,b)=>b.spend-a.spend);
+  const highAcos = camp.filter(c=>c.acos!==null && c.acos>60).sort((a,b)=>b.acos-a.acos);
+  const winners = camp.filter(c=>c.acos!==null && c.acos<25 && c.sales>0).sort((a,b)=>b.sales-a.sales);
+  let recs = '';
+  zeroSalesCamps.forEach(c=>{ recs += `<div class="action-item"><div class="pri high"></div><div class="body"><div class="title">Pause or restructure: ${esc(c.name)}</div><div class="meta">${esc(c.country)} · ${fmtMoney(c.spend)} spent, $0 attributed sales, ${c.clicks} clicks</div></div></div>`; });
+  highAcos.forEach(c=>{ recs += `<div class="action-item"><div class="pri med"></div><div class="body"><div class="title">Reduce bids: ${esc(c.name)}</div><div class="meta">${esc(c.country)} · ACOS ${c.acos}% — well above the ${ct.acos}% account average</div></div></div>`; });
+  winners.slice(0,3).forEach(c=>{ recs += `<div class="action-item"><div class="pri low"></div><div class="body"><div class="title">Scale budget: ${esc(c.name)}</div><div class="meta">${esc(c.country)} · ACOS ${c.acos}%, ${fmtMoney(c.sales)} sales — efficient and under-funded</div></div></div>`; });
+  document.getElementById('adRecs').innerHTML = recs || '<div class="insight">No standout campaigns yet — spend levels are still too low to draw statistically reliable conclusions.</div>';
+}
+
+/* ---------------- KEYWORDS ---------------- */
+function renderKeywords(){
+  const t = DATA.st_totals;
+  document.getElementById('badge-keywords').textContent = `${fmtNum(t.impressions)} impressions`;
+  document.getElementById('keywordsKpis').innerHTML = [
+    kpi('Impressions', fmtNum(t.impressions), '', '', '#0972D3'),
+    kpi('Clicks', fmtNum(t.clicks), '', '', '#0972D3'),
+    kpi('Spend', fmtMoney(t.spend), '', '', '#C0261C'),
+    kpi('7-Day Sales', fmtMoney(t.sales), '', '', '#0A7A2A'),
+    kpi('Orders', fmtNum(t.orders), '', '', '#0A7A2A'),
+  ].join('');
+
+  makeChart('kwFunnel', {type:'bar', data:{labels:['Impressions','Clicks','Orders'], datasets:[{label:'Count', data:[t.impressions, t.clicks, t.orders], backgroundColor:[COLORS.blue,COLORS.orange,COLORS.green]}]},
+    options:{responsive:true,maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{y:{type:'logarithmic', ticks:{font:{size:10}}}}}});
+
+  document.getElementById('topTermsTable').innerHTML = DATA.top_terms_sales.map(r=>`
+    <tr><td>${esc(r['Customer Search Term'])}</td><td>${fmtNum(r.impressions)}</td><td>${fmtNum(r.clicks)}</td><td>${fmtMoney(r.spend)}</td><td>${fmtMoney(r.sales)}</td><td>${fmtNum(r.orders)}</td></tr>
+  `).join('');
+  document.getElementById('wasteTermsTable').innerHTML = DATA.high_spend_no_sales.map(r=>`
+    <tr><td>${esc(r['Customer Search Term'])}</td><td>${fmtNum(r.impressions)}</td><td>${fmtNum(r.clicks)}</td><td>${fmtMoney(r.spend)}</td><td><span class="tag red">$0 sales</span></td></tr>
+  `).join('');
+}
+
+/* ---------------- INVENTORY ---------------- */
+function renderInventory(){
+  document.getElementById('badge-inventory').textContent = `${fmtNum(DATA.inv_total)} units on hand`;
+  const oosCount = DATA.oos_list.length;
+  const lowStock = DATA.inv_data.filter(r=>r['Quantity Available']>0 && r['Quantity Available']<50).length;
+  document.getElementById('inventoryKpis').innerHTML = [
+    kpi('Total Available Units', fmtNum(DATA.inv_total), '', '', '#0972D3'),
+    kpi('Out of Stock SKUs', oosCount, `of ${DATA.inv_data.length} total SKUs`, 'bad', '#C0261C'),
+    kpi('Low Stock (&lt;50 units)', lowStock, '', '', '#B7791F'),
+  ].join('');
+
+  const inv = DATA.inv_data.slice(0,25);
+  makeChart('invBar', {type:'bar', data:{labels:inv.map(r=>String(r['seller-sku']).slice(0,12)), datasets:[{label:'Qty Available', data:inv.map(r=>r['Quantity Available']), backgroundColor: inv.map(r=> r['Quantity Available']===0? COLORS.red : r['Quantity Available']<50? COLORS.amber : COLORS.green)}]},
+    options:{responsive:true,maintainAspectRatio:false, indexAxis:'y', plugins:{legend:{display:false}}, scales:{x:{ticks:{font:{size:10}}}, y:{ticks:{font:{size:9}}}}}});
+
+  document.getElementById('invAlerts').innerHTML = DATA.oos_list.map(sku=>
+    `<div class="insight crit"><b>${esc(sku)}</b> — 0 units available. Any traffic to this ASIN cannot convert until restocked.</div>`
+  ).join('') || '<div class="insight good">No SKUs are currently out of stock.</div>';
+
+  document.getElementById('inventoryTable').innerHTML = DATA.inv_data.map(r=>{
+    const q = r['Quantity Available'];
+    const status = q===0?'<span class="tag red">0 — Out of Stock</span>':(q<50?'<span class="tag amber">Low</span>':'<span class="tag green">Healthy</span>');
+    return `<tr><td>${esc(r['seller-sku'])}</td><td>${esc(r.asin)}</td><td>${status}</td><td style="text-align:right">${fmtNum(q)}</td></tr>`;
+  }).join('');
+}
+
+/* ---------------- PRICING ---------------- */
+function renderPricing(){
+  document.getElementById('badge-pricing').textContent = `${DATA.pricing_data.length} priced SKUs`;
+  const bySku = {}; DATA.bysku_pl.forEach(r=>bySku[r.sku]=r);
+  const pts = DATA.pricing_data.filter(r=>bySku[r['seller-sku']]).map(r=>{
+    const perf = bySku[r['seller-sku']];
+    return {x:r.Pricing, y:perf.units, r: Math.max(4, Math.sqrt(Math.max(perf.revenue,1))/2), sku:r['seller-sku']};
+  });
+  makeChart('priceScatter', {type:'bubble', data:{datasets:[{label:'SKU', data:pts, backgroundColor:'rgba(9,114,211,.5)'}]},
+    options:{responsive:true,maintainAspectRatio:false, plugins:{legend:{display:false}, tooltip:{callbacks:{label:(c)=>`${c.raw.sku}: $${c.raw.x}, ${c.raw.y} units`}}}, scales:{x:{title:{display:true,text:'List Price ($)'}}, y:{title:{display:true,text:'Units Sold'}}}}});
+
+  const prices = DATA.pricing_data.map(r=>r.Pricing).sort((a,b)=>a-b);
+  const buckets = [0,10,20,30,40,50,60];
+  const counts = buckets.map((b,i)=> prices.filter(p=>p>=b && p<(buckets[i+1]??999)).length);
+  makeChart('priceHist', {type:'bar', data:{labels:buckets.map(b=>'$'+b+'+'), datasets:[{label:'# SKUs', data:counts, backgroundColor:COLORS.orange}]},
+    options:{responsive:true,maintainAspectRatio:false, plugins:{legend:{display:false}}}});
+
+  document.getElementById('pricingTable').innerHTML = DATA.pricing_data.map(r=>{
+    const perf = bySku[r['seller-sku']];
+    return `<tr><td>${esc(r['seller-sku'])}</td><td>${esc(r.asin)}</td><td>$${Number(r.Pricing).toFixed(2)}</td><td>${perf?fmtNum(perf.units):'—'}</td><td>${perf?fmtMoney(perf.revenue):'—'}</td></tr>`;
+  }).join('');
+}
+
+/* ---------------- CX ---------------- */
+function renderCX(){
+  document.getElementById('badge-cx').textContent = `${DATA.voc_count||''} ASINs tracked`;
+  document.getElementById('cxKpis').innerHTML = [
+    kpi('Average Rating', DATA.voc_avg_rating+' ★', '', '', '#0A7A2A'),
+    kpi('CX Health: Excellent', DATA.voc_health_counts['Excellent']||0, '', '', '#0A7A2A'),
+    kpi('CX Health: Good', DATA.voc_health_counts['Good']||0, '', '', '#B7791F'),
+    kpi('CX Health: Poor', DATA.voc_health_counts['Poor']||0, '', '', '#C0261C'),
+    kpi('Return Units (FBA)', DATA.returns_total_units, '', '', '#C0261C'),
+  ].join('');
+
+  const reasons = DATA.returns_by_reason;
+  const labels = Object.keys(reasons), vals = Object.values(reasons);
+  makeChart('returnReasons', {type:'pie', data:{labels:labels.map(l=>String(l).replaceAll('_',' ')), datasets:[{data:vals, backgroundColor:['#FF9900','#0972D3','#0A7A2A','#C0261C','#B7791F','#7C5CBF','#9AA7B0','#4BA3C3','#D97757']}]},
+    options:{responsive:true,maintainAspectRatio:false, plugins:{legend:{position:'right',labels:{boxWidth:10,font:{size:10}}}}}});
+
+  document.getElementById('atriskTable').innerHTML = (DATA.voc_atrisk||[]).map(r=>`<tr><td>${esc(String(r['Product name']).slice(0,55))}</td><td>${esc(r.ASIN)}</td><td>${r['Star rating']}</td></tr>`).join('');
+  document.getElementById('reasonTable').innerHTML = Object.entries(reasons).map(([k,v])=>`<tr><td>${esc(String(k).replaceAll('_',' '))}</td><td>${Math.round(v)}</td></tr>`).join('');
+}
+
+/* ---------------- PROFIT ---------------- */
+function renderProfit(){
+  const pl = DATA.pl_summary;
+  document.getElementById('badge-profit').textContent = `${pl.orders} orders settled`;
+  document.getElementById('profitKpis').innerHTML = [
+    kpi('Revenue', fmtMoney(pl.revenue), '', '', '#0972D3'),
+    kpi('Selling Fees', fmtMoney(pl.selling_fees), '', '', '#C0261C'),
+    kpi('FBA Fees', fmtMoney(pl.fba_fees), '', '', '#C0261C'),
+    kpi('Promo Rebates', fmtMoney(pl.promo_rebates), '', '', '#C0261C'),
+    kpi('Refunds', fmtMoney(pl.refunds), '', '', '#C0261C'),
+    kpi('Gross Profit', fmtMoney(pl.gross_profit), pl.margin_pct+'% margin', '', '#0A7A2A'),
+    kpi('Net (incl. refunds)', fmtMoney(pl.net), '', '', '#0A7A2A'),
+  ].join('');
+
+  makeChart('feeWaterfall', {type:'bar', data:{labels:['Revenue','Selling Fees','FBA Fees','Promo Rebates','Gross Profit'], datasets:[{label:'$', data:[pl.revenue, pl.selling_fees, pl.fba_fees, pl.promo_rebates, pl.gross_profit], backgroundColor:[COLORS.blue, COLORS.red, COLORS.red, COLORS.red, COLORS.green]}]},
+    options:{responsive:true,maintainAspectRatio:false, plugins:{legend:{display:false}}}});
+
+  const top = DATA.bysku_pl.slice(0,10);
+  makeChart('profitBySku', {type:'bar', data:{labels:top.map(r=>r.sku), datasets:[{label:'Net', data:top.map(r=>r.net), backgroundColor: top.map(r=>r.net>=0?COLORS.green:COLORS.red)}]},
+    options:{responsive:true,maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{x:{ticks:{font:{size:10}}}}}});
+
+  document.getElementById('plTable').innerHTML = DATA.bysku_pl.map(r=>`
+    <tr><td>${esc(r.sku)}</td><td>${fmtNum(r.units)}</td><td>${fmtMoney(r.revenue)}</td><td>${fmtMoney(r.fees)}</td><td>${fmtMoney(r.fba)}</td><td>${fmtMoney(r.net)}</td></tr>
+  `).join('');
+}
+
+/* ---------------- ROOT CAUSE ---------------- */
+function renderRootCause(){
+  const ek = DATA.exec_kpis, ct = DATA.campaign_totals;
+  const oosCount = DATA.oos_list.length;
+  const zeroSalesSpend = DATA.camp_list.filter(c=>c.sales===0).reduce((a,c)=>a+c.spend,0);
+  const factors = [
+    {name:'Inventory Stockouts', impact: Math.min(100, oosCount*14), conf:'High', detail:`${oosCount} of ${DATA.inv_data.length} SKUs (${esc(DATA.oos_list.join(', '))}) show 0 available units in the Inventory Report.`},
+    {name:'Ad Spend Waste', impact: ct.spend? Math.min(100, Math.round(100*zeroSalesSpend/ct.spend)):0, conf:'High', detail:`${fmtMoney(zeroSalesSpend)} of the ${fmtMoney(ct.spend)} campaign spend attributed $0 in sales.`},
+    {name:'Low Conversion on High-Traffic SKUs', impact: 55, conf:'Medium', detail:`Several SKUs receive meaningful sessions but convert below the ${ek.unit_session_pct}% catalog average unit-session rate.`},
+    {name:'Return Quality Issues', impact: 35, conf:'Medium', detail:`${DATA.returns_total_units} FBA units returned in the tracked window, with reason codes like "ordered wrong item" and "unwanted item" pointing more to listing clarity than product defects.`},
+    {name:'Negative Reviews / CX Risk', impact: 20, conf:'Low', detail:`${DATA.voc_health_counts['Poor']||0} ASIN(s) flagged "Poor" CX health in Voice of Customer; catalog average rating is ${DATA.voc_avg_rating}★.`},
+  ].sort((a,b)=>b.impact-a.impact);
+
+  document.getElementById('rootCauseList').innerHTML = factors.map(f=>`
+    <div class="rootcause-row">
+      <div class="rc-name">${f.name}</div>
+      <div class="rc-bar-wrap"><div class="rc-bar" style="width:${f.impact}%;background:${f.impact>60?COLORS.red:f.impact>35?COLORS.amber:COLORS.blue}"></div></div>
+      <div class="rc-conf">Confidence: ${f.conf}</div>
+    </div>
+    <div class="insight" style="margin:6px 0 16px">${f.detail}</div>
+  `).join('');
+}
+
+/* ---------------- ACTIONS ---------------- */
+function renderActions(){
+  const ct = DATA.campaign_totals;
+  const zeroSalesCamps = DATA.camp_list.filter(c=>c.sales===0 && c.spend>5).sort((a,b)=>b.spend-a.spend);
+  const highAcos = DATA.camp_list.filter(c=>c.acos!==null && c.acos>60);
+  const winners = DATA.camp_list.filter(c=>c.acos!==null && c.acos<25 && c.sales>0).sort((a,b)=>b.sales-a.sales);
+  const wasteTerms = DATA.high_spend_no_sales.slice(0,5);
+
+  let items = [];
+  DATA.oos_list.forEach(sku=>{ items.push({pri:'high', title:`Restock ${sku}`, meta:'Inventory Report shows 0 units available — pausing related ad spend until restocked will also stop wasted clicks.'}); });
+  zeroSalesCamps.forEach(c=>{ items.push({pri:'high', title:`Pause "${c.name}"`, meta:`${fmtMoney(c.spend)} spent with $0 attributed sales (${c.country}).`}); });
+  wasteTerms.forEach(t=>{ items.push({pri:'med', title:`Add negative keyword: "${t['Customer Search Term']}"`, meta:`${fmtMoney(t.spend)} spent, ${t.clicks} clicks, $0 sales.`}); });
+  highAcos.forEach(c=>{ items.push({pri:'med', title:`Reduce bids ~15% on "${c.name}"`, meta:`ACOS ${c.acos}% vs ${ct.acos}% account average.`}); });
+  winners.slice(0,3).forEach(c=>{ items.push({pri:'low', title:`Increase budget on "${c.name}"`, meta:`Efficient at ${c.acos}% ACOS with ${fmtMoney(c.sales)} in sales — currently budget-limited.`}); });
+  if(DATA.voc_health_counts['Poor']) items.push({pri:'med', title:'Investigate "Poor" CX Health ASIN', meta:'Voice of Customer flags elevated NCX rate — review recent customer comments and consider a listing/packaging fix.'});
+
+  document.getElementById('actionList').innerHTML = items.map(i=>`
+    <div class="action-item"><div class="pri ${i.pri}"></div><div class="body"><div class="title">${esc(i.title)}</div><div class="meta">${esc(i.meta)}</div></div></div>
+  `).join('') || '<div class="insight">No high-confidence actions yet — upload more data to unlock recommendations.</div>';
+}
+
+/* ============================== XLSX PARSING (for "Update with new file") ============================== */
+function toNum(v){ if(v===undefined||v===null||v==='') return 0; const n = typeof v==='string'? parseFloat(v.replace(/[^0-9.\-]/g,'')) : Number(v); return isNaN(n)?0:n; }
+function toMoney(v){ return toNum(v); }
+function findSheet(wb, keywords){
+  for(const kw of keywords){
+    const name = wb.SheetNames.find(n => n.toLowerCase().includes(kw.toLowerCase()));
+    if(name) return name;
+  }
+  return null;
+}
+function findKey(row, patterns){
+  const keys = Object.keys(row);
+  for(const p of patterns){ const k = keys.find(k=>k.trim().toLowerCase()===p.toLowerCase()); if(k) return k; }
+  for(const p of patterns){ const k = keys.find(k=>k.trim().toLowerCase().includes(p.toLowerCase())); if(k) return k; }
+  return null;
+}
+function gv(row, patterns){ const k = findKey(row, patterns); return k!==null && k!==undefined ? row[k] : undefined; }
+
+function parseWorkbook(wb){
+  const sheetRows = (name)=> name ? XLSX.utils.sheet_to_json(wb.Sheets[name], {defval:''}) : [];
+
+  const brName = findSheet(wb, ['business report','businessreport']);
+  const brRows = sheetRows(brName).filter(r => gv(r,['title']));
+  const br_products = brRows.map(r=>{
+    const sales = toMoney(gv(r,['ordered product sales']));
+    return {
+      title: String(gv(r,['title'])||'').slice(0,60),
+      sku: gv(r,['sku']),
+      asin: gv(r,['(child) asin','child asin']),
+      sessions: toNum(gv(r,['sessions - total','sessions total'])),
+      pageviews: toNum(gv(r,['page views - total','page views total'])),
+      buybox: Math.round(toNum(gv(r,['featured offer (buy box) percentage']))*1000)/10,
+      units: toNum(gv(r,['units ordered'])),
+      unitsession: Math.round(toNum(gv(r,['unit session percentage']))*10000)/100,
+      sales: sales,
+      orders: toNum(gv(r,['total order items']))
+    };
+  }).sort((a,b)=>b.sales-a.sales);
+
+  const sSessions = br_products.reduce((a,p)=>a+p.sessions,0);
+  const sPageviews = br_products.reduce((a,p)=>a+p.pageviews,0);
+  const sUnits = br_products.reduce((a,p)=>a+p.units,0);
+  const sOrders = br_products.reduce((a,p)=>a+p.orders,0);
+  const sSales = br_products.reduce((a,p)=>a+p.sales,0);
+  const avgBuybox = br_products.length? br_products.reduce((a,p)=>a+p.buybox,0)/br_products.length : 0;
+  const exec_kpis = {
+    sessions: Math.round(sSessions), pageviews: Math.round(sPageviews), units: Math.round(sUnits), orders: Math.round(sOrders),
+    sales: Math.round(sSales*100)/100, buybox_avg: Math.round(avgBuybox*100)/100,
+    unit_session_pct: sSessions? Math.round((100*sUnits/sSessions)*100)/100 : 0,
+    asp: sUnits? Math.round((sSales/sUnits)*100)/100 : 0
+  };
+
+  const advName = findSheet(wb, ['advertising report','advertising']);
+  const advRows = sheetRows(advName);
+  const advImpr = advRows.reduce((a,r)=>a+toNum(gv(r,['impressions'])),0);
+  const advClicks = advRows.reduce((a,r)=>a+toNum(gv(r,['clicks'])),0);
+  const advSpend = advRows.reduce((a,r)=>a+toMoney(gv(r,['total cost'])),0);
+  const advSales = advRows.reduce((a,r)=>a+toMoney(gv(r,['sales'])),0);
+  const advPurchases = advRows.reduce((a,r)=>a+toNum(gv(r,['purchases'])),0);
+  const adv_totals = {
+    impressions: Math.round(advImpr), clicks: Math.round(advClicks), spend: Math.round(advSpend*100)/100, sales: Math.round(advSales*100)/100, purchases: Math.round(advPurchases),
+    acos: advSales? Math.round((100*advSpend/advSales)*100)/100 : null,
+    roas: advSpend? Math.round((advSales/advSpend)*100)/100 : null,
+    ctr: advImpr? Math.round((100*advClicks/advImpr)*100)/100 : 0,
+    cpc: advClicks? Math.round((advSpend/advClicks)*100)/100 : 0
+  };
+
+  const campName = findSheet(wb, ['campaign report']);
+  const campRows = sheetRows(campName);
+  const camp_list = campRows.map(r=>{
+    const currency = gv(r,['currency']);
+    const factor = (String(currency).toUpperCase()==='CAD') ? 0.73 : 1;
+    const spend = toMoney(gv(r,['spend']))*factor;
+    const sales = toMoney(gv(r,['7 day total sales']))*factor;
+    const orders = toNum(gv(r,['7 day total orders (#)','7 day total orders']));
+    return {
+      name: gv(r,['campaign name']), country: gv(r,['country']), status: gv(r,['status']),
+      impressions: Math.round(toNum(gv(r,['impressions']))), clicks: Math.round(toNum(gv(r,['clicks']))),
+      spend: Math.round(spend*100)/100, sales: Math.round(sales*100)/100, orders: Math.round(orders),
+      acos: sales>0? Math.round((100*spend/sales)*10)/10 : null
+    };
+  }).sort((a,b)=>b.spend-a.spend);
+
+  const ctSpend = camp_list.reduce((a,c)=>a+c.spend,0);
+  const ctSales = camp_list.reduce((a,c)=>a+c.sales,0);
+  const ctOrders = camp_list.reduce((a,c)=>a+c.orders,0);
+  const ctClicks = camp_list.reduce((a,c)=>a+c.clicks,0);
+  const ctImpr = camp_list.reduce((a,c)=>a+c.impressions,0);
+  const campaign_totals = {
+    spend: Math.round(ctSpend*100)/100, sales: Math.round(ctSales*100)/100, orders: Math.round(ctOrders), clicks: Math.round(ctClicks), impressions: Math.round(ctImpr),
+    acos: ctSales? Math.round((100*ctSpend/ctSales)*100)/100 : null,
+    roas: ctSpend? Math.round((ctSales/ctSpend)*100)/100 : null,
+    tacos: exec_kpis.sales? Math.round((100*ctSpend/exec_kpis.sales)*100)/100 : 0
+  };
+
+  const placeName = findSheet(wb, ['placement report']);
+  const placeRows = sheetRows(placeName);
+  const placeMap = {};
+  placeRows.forEach(r=>{
+    const key = gv(r,['placement']);
+    if(!placeMap[key]) placeMap[key] = {Placement:key, impressions:0, clicks:0, spend:0, sales:0, orders:0};
+    placeMap[key].impressions += toNum(gv(r,['impressions']));
+    placeMap[key].clicks += toNum(gv(r,['clicks']));
+    placeMap[key].spend += toMoney(gv(r,['spend']));
+    placeMap[key].sales += toMoney(gv(r,['7 day total sales']));
+    placeMap[key].orders += toNum(gv(r,['7 day total orders (#)','7 day total orders']));
+  });
+  const placement_data = Object.values(placeMap).map(p=>({...p, spend:Math.round(p.spend*100)/100, sales:Math.round(p.sales*100)/100}));
+
+  const stName = findSheet(wb, ['search term report']);
+  const stRows = sheetRows(stName);
+  const stImpr = stRows.reduce((a,r)=>a+toNum(gv(r,['impressions'])),0);
+  const stClicks = stRows.reduce((a,r)=>a+toNum(gv(r,['clicks'])),0);
+  const stSpend = stRows.reduce((a,r)=>a+toMoney(gv(r,['spend'])),0);
+  const stSales = stRows.reduce((a,r)=>a+toMoney(gv(r,['7 day total sales'])),0);
+  const stOrders = stRows.reduce((a,r)=>a+toNum(gv(r,['7 day total orders (#)','7 day total orders'])),0);
+  const st_totals = {impressions:Math.round(stImpr), clicks:Math.round(stClicks), spend:Math.round(stSpend*100)/100, sales:Math.round(stSales*100)/100, orders:Math.round(stOrders)};
+
+  const termMap = {};
+  stRows.forEach(r=>{
+    const term = gv(r,['customer search term']);
+    if(!term) return;
+    if(!termMap[term]) termMap[term] = {'Customer Search Term':term, spend:0, sales:0, clicks:0, impressions:0, orders:0};
+    termMap[term].spend += toMoney(gv(r,['spend']));
+    termMap[term].sales += toMoney(gv(r,['7 day total sales']));
+    termMap[term].clicks += toNum(gv(r,['clicks']));
+    termMap[term].impressions += toNum(gv(r,['impressions']));
+    termMap[term].orders += toNum(gv(r,['7 day total orders (#)','7 day total orders']));
+  });
+  const allTerms = Object.values(termMap);
+  const top_terms_sales = [...allTerms].sort((a,b)=>b.sales-a.sales).slice(0,10);
+  const high_spend_no_sales = allTerms.filter(t=>t.spend>1 && t.sales===0).sort((a,b)=>b.spend-a.spend).slice(0,10);
+
+  const invName = findSheet(wb, ['inventory report']);
+  const invRows = sheetRows(invName).filter(r=>gv(r,['seller-sku','seller sku']));
+  const inv_data = invRows.map(r=>({'seller-sku':gv(r,['seller-sku','seller sku']), asin:gv(r,['asin']), 'Quantity Available': toNum(gv(r,['quantity available']))})).sort((a,b)=>a['Quantity Available']-b['Quantity Available']);
+  const inv_total = Math.round(inv_data.reduce((a,r)=>a+r['Quantity Available'],0));
+  const oos_list = inv_data.filter(r=>r['Quantity Available']===0).map(r=>r['seller-sku']);
+
+  const priceName = findSheet(wb, ['pricing report']);
+  const priceRows = sheetRows(priceName).filter(r=>gv(r,['seller-sku','seller sku']) && gv(r,['pricing'])!=='');
+  const pricing_data = priceRows.map(r=>({'seller-sku':gv(r,['seller-sku','seller sku']), asin:gv(r,['asin']), Pricing: toNum(gv(r,['pricing']))})).filter(r=>!isNaN(r.Pricing) && r.Pricing>0);
+
+  const vocName = findSheet(wb, ['voice of customer']);
+  const vocRows = sheetRows(vocName).filter(r=>gv(r,['asin']));
+  const ratings = vocRows.map(r=>toNum(gv(r,['star rating']))).filter(v=>v>0);
+  const voc_avg_rating = ratings.length? Math.round((ratings.reduce((a,b)=>a+b,0)/ratings.length)*100)/100 : 0;
+  const voc_health_counts = {};
+  vocRows.forEach(r=>{ const h = gv(r,['cx health']); if(h) voc_health_counts[h]=(voc_health_counts[h]||0)+1; });
+  const voc_atrisk = vocRows.filter(r=>gv(r,['return badge displayed'])==='At risk').map(r=>({'Product name':gv(r,['product name']), ASIN:gv(r,['asin']), 'Star rating':toNum(gv(r,['star rating']))}));
+  const voc_count = vocRows.length;
+
+  const retName = findSheet(wb, ['customer returns','returns']);
+  const retRows = sheetRows(retName);
+  const returns_total_units = Math.round(retRows.reduce((a,r)=>a+toNum(gv(r,['quantity'])),0));
+  const returns_by_reason = {};
+  retRows.forEach(r=>{ const reason = gv(r,['reason'])||'UNKNOWN'; returns_by_reason[reason]=(returns_by_reason[reason]||0)+toNum(gv(r,['quantity'])); });
+
+  const plName = findSheet(wb, ['profit or p&l','p&l report','profit or p&amp;l']);
+  const plRows = sheetRows(plName);
+  const plRevenue = plRows.reduce((a,r)=>a+toNum(gv(r,['product sales'])),0);
+  const plSellingFees = plRows.reduce((a,r)=>a+toNum(gv(r,['selling fees'])),0);
+  const plFbaFees = plRows.reduce((a,r)=>a+toNum(gv(r,['fba fees'])),0);
+  const plPromo = plRows.reduce((a,r)=>a+toNum(gv(r,['promotional rebates'])),0);
+  const plNet = plRows.reduce((a,r)=>a+toNum(gv(r,['total'])),0);
+  const plUnits = plRows.reduce((a,r)=>a+toNum(gv(r,['quantity'])),0);
+  const orderIds = new Set(plRows.filter(r=>gv(r,['type'])==='Order').map(r=>gv(r,['order id'])));
+  const plRefunds = plRows.filter(r=>gv(r,['type'])==='Refund').reduce((a,r)=>a+toNum(gv(r,['total'])),0);
+  const grossProfit = plRevenue + plSellingFees + plFbaFees + plPromo;
+  const pl_summary = {
+    revenue: Math.round(plRevenue*100)/100, selling_fees: Math.round(plSellingFees*100)/100, fba_fees: Math.round(plFbaFees*100)/100,
+    promo_rebates: Math.round(plPromo*100)/100, net: Math.round(plNet*100)/100, units: Math.round(plUnits), orders: orderIds.size,
+    refunds: Math.round(plRefunds*100)/100, gross_profit: Math.round(grossProfit*100)/100,
+    margin_pct: plRevenue? Math.round((100*grossProfit/plRevenue)*100)/100 : 0
+  };
+  const skuMap = {};
+  plRows.forEach(r=>{
+    const sku = gv(r,['sku']); if(!sku) return;
+    if(!skuMap[sku]) skuMap[sku] = {sku, units:0, revenue:0, fees:0, fba:0, net:0};
+    skuMap[sku].units += toNum(gv(r,['quantity']));
+    skuMap[sku].revenue += toNum(gv(r,['product sales']));
+    skuMap[sku].fees += toNum(gv(r,['selling fees']));
+    skuMap[sku].fba += toNum(gv(r,['fba fees']));
+    skuMap[sku].net += toNum(gv(r,['total']));
+  });
+  const bysku_pl = Object.values(skuMap).map(r=>({...r, revenue:Math.round(r.revenue*100)/100, fees:Math.round(r.fees*100)/100, fba:Math.round(r.fba*100)/100, net:Math.round(r.net*100)/100})).sort((a,b)=>b.revenue-a.revenue);
+
+  return {
+    exec_kpis, br_products, adv_totals, camp_list, campaign_totals, placement_data,
+    st_totals, top_terms_sales, high_spend_no_sales, inv_total, oos_list, inv_data,
+    pricing_data, voc_avg_rating, voc_health_counts, voc_atrisk, voc_count,
+    returns_total_units, returns_by_reason, pl_summary, bysku_pl
+  };
+}
+
+/* ============================== UPLOAD WIRING ============================== */
+function setStatus(msg, cls){
+  const el = document.getElementById('dpStatus');
+  el.textContent = msg;
+  el.className = 'dp-status' + (cls?(' '+cls):'');
+}
+
+function wireUpload(){
+  const btn = document.getElementById('uploadBtn');
+  const input = document.getElementById('fileInput');
+  btn.addEventListener('click', ()=>input.click());
+  input.addEventListener('change', (e)=>{
+    const file = e.target.files[0];
+    if(!file) return;
+    setStatus('Reading ' + file.name + ' …', 'busy');
+    const reader = new FileReader();
+    reader.onload = function(evt){
+      try{
+        const wb = XLSX.read(evt.target.result, {type:'array'});
+        const parsed = parseWorkbook(wb);
+        if(!parsed.br_products.length && !parsed.camp_list.length){
+          setStatus('Could not find recognizable Amazon report sheets in this file. Dashboard left unchanged.', 'err');
+          return;
+        }
+        parsed.source_label = file.name;
+        DATA = parsed;
+        renderAll();
+        setStatus('✓ Updated from ' + file.name + ' at ' + new Date().toLocaleTimeString(), 'ok');
+      }catch(err){
+        console.error(err);
+        setStatus('Error parsing file: ' + err.message, 'err');
+      }
+    };
+    reader.onerror = function(){ setStatus('Could not read file.', 'err'); };
+    reader.readAsArrayBuffer(file);
+  });
+}
+
+/* ============================== BOOT ============================== */
+buildNav();
+wireUpload();
+renderAll();
+
+</script>
+</body>
+</html>
